@@ -131,9 +131,9 @@ Game.World.prototype.addBuilding = function(def, anchorX, anchorY) {
   if (!b.built) this.buildSites.push(b);
   if (def.isHouse) this.houses.push(b);
 
-  if (def.animationFrames) {
-    this.animatedBuildings.push(b);
-  }
+if (def.animationFrames || def.workAnimation) {
+  this.animatedBuildings.push(b);
+}
 
   this.invalidateTerritoryCache();
   this._notifyStaticChanged(removedTiles);
@@ -164,11 +164,11 @@ Game.World.prototype.onBuildingComplete = function(b) {
   const index = this.buildSites.indexOf(b);
   if (index !== -1) this.buildSites.splice(index, 1);
 
-  if (b.def.animationFrames) {
-    if (!this.animatedBuildings.includes(b)) {
-      this.animatedBuildings.push(b);
-    }
+if (b.def.animationFrames || b.def.workAnimation) {
+  if (!this.animatedBuildings.includes(b)) {
+    this.animatedBuildings.push(b);
   }
+}
 
   if (b.def.consumesFish) {
     b.fishSlots = 0;
