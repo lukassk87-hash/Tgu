@@ -135,7 +135,19 @@ window.preloadAssets = function preloadAssets() {
      'images/ruine-bogen.webp',
      'images/ruine-bauer.webp',
      'images/ruine-apotheke.webp',
-     'images/ruine-baeckerei.webp',      
+     'images/ruine-baeckerei.webp',  
+     'images/holzfaellerhaus-leer.png',
+     'images/holzfaellerhaus1.png',
+     'images/holzfaellerhaus2.png',
+     'images/holzfaellerhaus3.png',
+     'images/foerster-leer.png',
+     'images/steinmetz-leer.png',
+     'images/steinmetz1.png',
+     'images/steinmetz2.png',
+     'images/steinmetz3.png',
+     'images/drachenfestung-leer.png',
+     'images/drachenfestung1.png',
+     'images/drachenfestung2.png',    
      'images/wachstube-ruine.webp'
     
   ];
