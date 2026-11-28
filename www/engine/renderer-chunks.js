@@ -305,11 +305,12 @@ Object.assign(Game.Renderer.prototype, {
       const baseY = chunk.cy * tilesPerChunk;
 
       for (const b of w.buildings.values()) {
-        if (!b.built) continue;
-        if (b.ruined) continue;
-        if (b.def.animationFrames) continue;
-        this._drawBuilding(ctx, b, baseX, baseY, ts);
-      }
+  if (!b.built) continue;
+  if (b.ruined) continue;
+  if (b.def.animationFrames) continue;
+  if (b.def.workAnimation) continue;
+  this._drawBuilding(ctx, b, baseX, baseY, ts);
+}
 
       chunk.dirty = false;
       chunk.imagesMissing = false;

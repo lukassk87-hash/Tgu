@@ -111,48 +111,85 @@ Object.assign(Game.Renderer.prototype, {
     }
   },
 
-  _renderAnimatedBuildings(ctx, ts, now) {
-    const farZoom = this.isFarZoom();
+_renderAnimatedBuildings(ctx, ts, now) {
+  const farZoom = this.isFarZoom();
 
-    const animatedBuildings = this.world.animatedBuildings;
-    if (!animatedBuildings || animatedBuildings.length === 0) return;
+  const animatedBuildings = this.world.animatedBuildings;
+  if (!animatedBuildings || animatedBuildings.length === 0) return;
 
-    let visibleAnimatedCount = 0;
-    if (!farZoom) {
-      for (let i = 0; i < animatedBuildings.length; i++) {
-        const b = animatedBuildings[i];
-        if (!b.built) continue;
-        if (b.ruined) continue;
-        if (!this._isVisible(b.x, b.y)) continue;
-        visibleAnimatedCount++;
-      }
-    }
-
-    const animate = !farZoom && visibleAnimatedCount <= 25;
-
+  // ── Sichtbarkeits-Check für Frame-Budget (bestehend) ──
+  let visibleAnimatedCount = 0;
+  if (!farZoom) {
     for (let i = 0; i < animatedBuildings.length; i++) {
       const b = animatedBuildings[i];
       if (!b.built) continue;
       if (b.ruined) continue;
       if (!this._isVisible(b.x, b.y)) continue;
-
-      const px = b.x * ts;
-      const py = b.y * ts;
-      const bww = (b.w || 1) * ts;
-      const bhh = (b.h || 1) * ts;
-
-      let assetPath;
-      if (animate && b.isActive) {
-        const interval = b.def.animationInterval || 350;
-        const frameIndex = Math.floor(now / interval) % b.def.animationFrames.length;
-        assetPath = b.def.animationFrames[frameIndex];
-      } else {
-        assetPath = b.def.asset;
-      }
-
-      Game.Assets.drawTile(ctx, assetPath, b.def.emoji, px, py, bww, bhh);
+      visibleAnimatedCount++;
     }
-  },
+  }
+
+  const animate = !farZoom && visibleAnimatedCount <= 25;
+
+  for (let i = 0; i < animatedBuildings.length; i++) {
+    const b = animatedBuildings[i];
+    if (!b.built) continue;
+    if (b.ruined) continue;
+    if (!this._isVisible(b.x, b.y)) continue;
+
+    const px = b.x * ts;
+    const py = b.y * ts;
+    const bww = (b.w || 1) * ts;
+    const bhh = (b.h || 1) * ts;
+
+    let assetPath;
+
+    // ── NEU: bedingte Work-Animation (Holzfäller, Förster, Steinmetz, Fischer) ──
+    if (b.def.workAnimation) {
+      const wa = b.def.workAnimation;
+      const workerAtHome = this._isWorkerAtHome(b);
+
+      if (!workerAtHome) {
+        // Einwohner unterwegs / kein Worker → Leer-Bild
+        assetPath = wa.emptyAsset;
+      } else if (!animate) {
+        // Worker zuhause, aber Frame-Budget erschöpft oder farZoom → erstes Frame als Standbild
+        assetPath = wa.frames[0];
+      } else {
+        // Worker zuhause + Animation erlaubt → zyklisch
+        const interval = wa.interval || 400;
+        const frameIndex = Math.floor(now / interval) % wa.frames.length;
+        assetPath = wa.frames[frameIndex];
+      }
+    }
+    // ── BESTEHEND: immer animiert (Mühle, Bäcker, Schweinehof) ──
+    else if (animate && b.isActive) {
+      const interval = b.def.animationInterval || 350;
+      const frameIndex = Math.floor(now / interval) % b.def.animationFrames.length;
+      assetPath = b.def.animationFrames[frameIndex];
+    } else {
+      assetPath = b.def.asset;
+    }
+
+    // ── NEU: Pause-Grayscale (konsistent mit _drawBuilding) ──
+    if (b.paused) ctx.filter = 'grayscale(1)';
+
+    Game.Assets.drawTile(ctx, assetPath, b.def.emoji, px, py, bww, bhh);
+
+    if (b.paused) ctx.filter = 'none';
+  }
+},
+
+// ── NEU: Hilfsmethode ──
+_isWorkerAtHome(b) {
+  if (!b.workerId) return false;
+  const vm = this.vm;
+  if (!vm || !vm.villagers) return false;
+  const v = vm.villagers.get(b.workerId);
+  if (!v || v.state === 'dead') return false;
+  // „Zuhause" = im Gebäude (hidden) und im Working-State
+  return v.hidden === true && v.state === 'working';
+},
 
   _renderFireAnimations(ctx, ts, now) {
     const fireMgr = Game.state && Game.state.fireManager;
