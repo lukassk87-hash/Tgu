@@ -25,15 +25,26 @@ Game.BUILDING_TYPES = {
     ruinAsset: 'images/ruine-haus.webp'
   },
   lumberjack: {
-    id: 'lumberjack', name: 'Holzfäller', emoji: '🪓', asset: 'images/holzfaeller-rot.webp',
-    cost: { wood: 5 }, buildTime: 4, width: 2, height: 2,
-    globalResource: 'wood',
-    consumesFish: true,
-    sicknessPenalty: 'slow',
-    sound: 'audio/axt.mp3',
-    repairCost: { wood: 3 },
-    ruinAsset: 'images/ruine-holzfaeller.webp'
-  },
+  id: 'lumberjack', name: 'Holzfäller', emoji: '🪓', asset: 'images/holzfaeller-rot.webp',
+  cost: { wood: 5 }, buildTime: 4, width: 2, height: 2,
+  globalResource: 'wood',
+  consumesFish: true,
+  sicknessPenalty: 'slow',
+  sound: 'audio/axt.mp3',
+  repairCost: { wood: 3 },
+  ruinAsset: 'images/ruine-holzfaeller.webp',
+
+  // NEU: bedingte Work-Animation
+  workAnimation: {
+    emptyAsset: 'images/holzfaellerhaus-leer.png',
+    frames: [
+      'images/holzfaellerhaus1.png',
+      'images/holzfaellerhaus2.png',
+      'images/holzfaellerhaus3.png'
+    ],
+    interval: 250
+  }
+},
   forsthaus: {
     id: 'forsthaus', name: 'Forsthaus', emoji: '🌱', asset: 'images/forsthaus.webp',
     cost: { stone: 5 }, buildTime: 4, width: 2, height: 2,
@@ -41,7 +52,15 @@ Game.BUILDING_TYPES = {
     consumesFish: true,
     sicknessPenalty: 'slow',
     repairCost: { stone: 3 },
-    ruinAsset: 'images/ruine-foerster.webp'
+    ruinAsset: 'images/ruine-foerster.webp',
+       // NEU: bedingte Work-Animation
+  workAnimation: {
+    emptyAsset: 'images/foerster-leer.png',
+        frames: [
+      'images/forsthaus.webp'
+    ],
+    interval: 250
+  }
   },
   quarry: {
     id: 'quarry', name: 'Steinmetz', emoji: '⛏️', asset: 'images/steinmetz-rot.webp',
@@ -51,7 +70,17 @@ Game.BUILDING_TYPES = {
     sicknessPenalty: 'slow',
     sound: 'audio/steinmetz.mp3',
     repairCost: { woodPlank: 3 },
-    ruinAsset: 'images/ruine-haus.webp'
+    ruinAsset: 'images/ruine-haus.webp',
+     // NEU: bedingte Work-Animation
+  workAnimation: {
+    emptyAsset: 'images/steinmetz-leer.png',
+        frames: [
+      'images/steinmetz1.png',
+      'images/steinmetz2.png',
+      'images/steinmetz3.png'
+    ],
+    interval: 250
+  }    
   },
   farm: {
     id: 'farm', name: 'Bauer', emoji: '🌾', asset: 'images/bauer-rot.webp',
@@ -291,7 +320,25 @@ Game.BUILDING_TYPES = {
     isDragonSpecial: true,
     immuneToSickness: true,
     repairCost: { woodPlank: 15, stone: 10 },
-    ruinAsset: 'images/ruine-hoch.webp'
+    ruinAsset: 'images/ruine-hoch.webp',
+      // NEU: bedingte Work-Animation
+  workAnimation: {
+    emptyAsset: 'images/wachturm-drache.webp',
+        frames: [
+      'images/wachturm-drache.webp',
+      'images/wachturm-drache.webp',
+      'images/wachturm-drache.webp',
+      'images/drachenturm1.png',
+      'images/drachenturm1.png',
+      'images/drachenturm1.png',
+      'images/drachenturm1.png',
+      'images/drachenturm1.png',
+      'images/drachenturm2.png',
+      'images/drachenturm2.png',
+      'images/drachenturm2.png',
+    ],
+    interval: 1000
+  }    
   },
   dragonFortress: {
     id: 'dragonFortress', name: 'Drachenfestung', emoji: '🏰', asset: 'images/festung-drache.webp',
@@ -315,12 +362,30 @@ Game.BUILDING_TYPES = {
     isDragonSpecial: true,
     immuneToSickness: true,
     repairCost: { woodPlank: 15, stone: 30 },
-    ruinAsset: 'images/ruine-quadrat.webp'
+    ruinAsset: 'images/ruine-quadrat.webp',
+      // NEU: bedingte Work-Animation
+  workAnimation: {
+    emptyAsset: 'images/drachenfestung-leer.png',
+        frames: [
+      'images/festung-drache.webp',
+      'images/festung-drache.webp',
+      'images/festung-drache.webp',
+      'images/drachenfestung1.png',
+      'images/drachenfestung1.png',
+      'images/drachenfestung2.png',
+      'images/drachenfestung2.png',
+      'images/drachenfestung2.png',
+      'images/drachenfestung2.png',
+      'images/drachenfestung2.png',
+      'images/drachenfestung2.png',
+    ],
+    interval: 1000
+  }    
   },
   magierturm: {
     id: 'magierturm', name: 'Magierturm', emoji: '🧙', asset: 'images/magierturm.webp',
     cost: { dragonBone: 10, woodPlank: 100, stone: 50 },
-    buildTime: 8, width: 3, height: 6,
+    buildTime: 8, width: 3, height: 5,
     maxWorkers: 1,
     maxCount: 1,
     attackRange: 5,
