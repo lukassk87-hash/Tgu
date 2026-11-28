@@ -665,7 +665,7 @@ Game.SaveGame = {
           if (def.isStorage || def.id === 'castle') world.dropoffBuildings.push(b);
           if (def.id === 'lumberjack' || def.id === 'quarry' || def.id === 'fisher' || def.id === 'forsthaus' || def.produces) world.producingBuildings.push(b);
           if (def.isHouse) world.houses.push(b);
-          if (def.animationFrames) world.animatedBuildings.push(b);
+          if (def.animationFrames || def.workAnimation) world.animatedBuildings.push(b);
           if (def.id === 'arztpraxis') world.arztpraxen.push(b);
         } else if (b.ruined || !b.built) {
           world.buildSites.push(b);
