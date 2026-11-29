@@ -96,7 +96,15 @@ Game.BUILDING_TYPES = {
     sicknessPenalty: 'slow',
     sound: 'audio/fischerhuette.mp3',
     repairCost: { woodPlank: 2 },
-    ruinAsset: 'images/ruine-fischer.webp'
+    ruinAsset: 'images/ruine-fischer.webp',
+     // NEU: bedingte Work-Animation
+  workAnimation: {
+    emptyAsset: 'images/fischerhuette-leer.png',
+     frames: [
+      'images/fischerhuette-rot.webp',
+    ],
+    interval: 250
+  }    
   },
   storage: {
     id: 'storage', name: 'Lager', emoji: '📦', asset: 'images/lager-rot.webp',
