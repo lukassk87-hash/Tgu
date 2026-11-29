@@ -1433,7 +1433,7 @@ Game.VillagerManager = class VillagerManager {
           const sickMul = (v.isSick && b.def.sicknessPenalty === 'slow') ? 3 : 1;
           b.harvestCooldownUntil = performance.now() + (hungry ? baseCooldown * 4 : baseCooldown) * sickMul;
         } else if (b.def.id === 'fisher') {
-          b.harvestCooldownUntil = 0;
+          b.harvestCooldownUntil = 15000;
           v._fishHungry = false;
         }
       } else {
