@@ -147,7 +147,9 @@ window.preloadAssets = function preloadAssets() {
      'images/steinmetz3.png',
      'images/drachenfestung-leer.png',
      'images/drachenfestung1.png',
-     'images/drachenfestung2.png',    
+     'images/drachenfestung2.png',  
+     'images/fischerhuette-leer.png',  
+       
      'images/wachstube-ruine.webp'
     
   ];
