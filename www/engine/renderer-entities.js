@@ -851,126 +851,139 @@ _isWorkerAtHome(b) {
     }
   },
 
-  _renderVillagers(ctx, ts, dt, now, filter) {
-    if (!this.vm) return;
+_renderVillagers(ctx, ts, dt, now, filter) {
+  if (!this.vm) return;
 
-    const dustSheets = this._getDustSpriteSheets();
-    const dustFrameCount = this._dustFrameCount;
-    const dustFrameSize = this._dustFrameSize;
+  const dustSheets = this._getDustSpriteSheets();
+  const dustFrameCount = this._dustFrameCount;
+  const dustFrameSize = this._dustFrameSize;
 
-    const frameInterval = 50;
+  const frameInterval = 50;
 
-    for (const v of this.vm.villagers.values()) {
-      if (v.hidden) continue;
-      if (!this._isVisible(v.renderX, v.renderY)) continue;
+  for (const v of this.vm.villagers.values()) {
+    if (v.hidden) continue;
+    if (!this._isVisible(v.renderX, v.renderY)) continue;
 
-      if (v._combatUntil && v._combatUntil > performance.now()) {
-        this._spawnCombatMist(v.renderX, v.renderY);
+    if (v._combatUntil && v._combatUntil > performance.now()) {
+      this._spawnCombatMist(v.renderX, v.renderY);
+    }
+
+    if (filter === 'behind' && !this._isBehindObject(v)) continue;
+
+    const px = v.renderX * ts, py = v.renderY * ts;
+    const vSize = ts * 0.9;
+    const offset = (ts - vSize) / 2;
+
+    ctx.save();
+
+    let isActuallyMoving = false;
+    if (v.targetX !== undefined && v.targetY !== undefined) {
+      const dx = v.renderX - v.targetX;
+      const dy = v.renderY - v.targetY;
+      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
+    }
+
+    // Blickrichtung: Ausgangsbild schaut nach rechts.
+    // Bei Bewegung nach links → horizontal spiegeln.
+    let facingLeft = false;
+    if (v.state === 'moving' && v.targetX !== undefined && v.moveStartX !== undefined) {
+      facingLeft = v.targetX < v.moveStartX;
+    }
+
+    if (isActuallyMoving) {
+      const pivotX = px + ts / 2;
+      const pivotY = py + ts;
+      ctx.translate(pivotX, pivotY);
+      const angle = Math.sin(now * 0.015) * 0.04;
+      ctx.rotate(angle);
+      ctx.translate(-pivotX, -pivotY);
+    }
+
+    if (facingLeft) {
+      const pivotX = px + ts / 2;
+      ctx.translate(pivotX, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-pivotX, 0);
+    }
+
+    const waterDepth = this._updateWaterDepth(v, dt);
+
+    if (v.isSick) {
+      ctx.filter = 'hue-rotate(70deg) saturate(0.85) brightness(0.95)';
+    }
+
+    let drawAsset = v.asset;
+    if (v.job === 'warrior' && v.warriorLevel === 1) drawAsset = 'images/lvl1.webp';
+    if (v.job === 'warrior' && v.warriorLevel === 2) drawAsset = 'images/lvl2.webp';
+    if (v.job === 'warrior' && v.warriorLevel === 3) drawAsset = 'images/villager-krieger-rot.webp';
+    if (v.job === 'warrior' && v.warriorLevel === 4) drawAsset = 'images/elite.webp';
+    if (v.job === 'warrior' && v.warriorLevel === 5) drawAsset = 'images/lvl5.webp';
+
+    // Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt)
+    if (window.Game && Game.VillagerPics) {
+      drawAsset = Game.VillagerPics.getFrame(
+        { asset: drawAsset, id: v.id },
+        now,
+        isActuallyMoving
+      );
+    }
+
+    if (waterDepth > 0) {
+      const visibleFraction = Math.max(0, 1 - waterDepth * 0.5);
+
+      if (visibleFraction > 0) {
+        const drawH = vSize * visibleFraction;
+        const drawY = py + offset;
+        const extraOffset = waterDepth > 1.0
+          ? vSize * (waterDepth - 1.0)
+          : 0;
+        const bodyOffsetY = extraOffset;
+
+        ctx.beginPath();
+        ctx.rect(px + offset, drawY, vSize, drawH);
+        ctx.clip();
+        Game.Assets.drawTile(
+          ctx, drawAsset, '👷',
+          px + offset,
+          py + offset + bodyOffsetY,
+          vSize, vSize
+        );
+      }
+    } else {
+      Game.Assets.drawTile(ctx, drawAsset, '👷', px + offset, py + offset, vSize, vSize);
+    }
+
+    if (v.isSick) {
+      ctx.filter = 'none';
+    }
+
+    ctx.restore();
+
+    if (dustSheets.length > 0 && isActuallyMoving && waterDepth === 0) {
+      if (v._dustStyle === undefined) {
+        v._dustStyle = Math.floor(Math.random() * dustSheets.length);
+        v._dustOffset = Math.floor(Math.random() * dustFrameCount);
       }
 
-      if (filter === 'behind' && !this._isBehindObject(v)) continue;
+      const currentFrame = (Math.floor(now / frameInterval) + v._dustOffset) % dustFrameCount;
+      const sheet = dustSheets[v._dustStyle];
 
-      const px = v.renderX * ts, py = v.renderY * ts;
-      const vSize = ts * 0.9;
-      const offset = (ts - vSize) / 2;
+      const dustSize = ts * 1.035;
+      const dustX = px + (ts - dustSize) / 2;
+      const dustY = py + ts - dustSize - 2;
 
       ctx.save();
+      ctx.globalAlpha = 0.75;
 
-      let isActuallyMoving = false;
-      if (v.targetX !== undefined && v.targetY !== undefined) {
-        const dx = v.renderX - v.targetX;
-        const dy = v.renderY - v.targetY;
-        if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
-      }
-
-      if (isActuallyMoving) {
-        const pivotX = px + ts / 2;
-        const pivotY = py + ts;
-        ctx.translate(pivotX, pivotY);
-        const angle = Math.sin(now * 0.015) * 0.04;
-        ctx.rotate(angle);
-        ctx.translate(-pivotX, -pivotY);
-      }
-
-      const waterDepth = this._updateWaterDepth(v, dt);
-
-      if (v.isSick) {
-        ctx.filter = 'hue-rotate(70deg) saturate(0.85) brightness(0.95)';
-      }
-
-      let drawAsset = v.asset;
-      if (v.job === 'warrior' && v.warriorLevel === 1) {
-        drawAsset = 'images/lvl1.webp';
-      }
-      if (v.job === 'warrior' && v.warriorLevel === 2) {
-        drawAsset = 'images/lvl2.webp';
-      }
-      if (v.job === 'warrior' && v.warriorLevel === 3) {
-        drawAsset = 'images/villager-krieger-rot.webp';
-      }
-      if (v.job === 'warrior' && v.warriorLevel === 4) {
-        drawAsset = 'images/elite.webp';
-      }
-      if (v.job === 'warrior' && v.warriorLevel === 5) {
-        drawAsset = 'images/lvl5.webp';
-      }
-
-      if (waterDepth > 0) {
-        const visibleFraction = Math.max(0, 1 - waterDepth * 0.5);
-
-        if (visibleFraction > 0) {
-          const drawH = vSize * visibleFraction;
-          const drawY = py + offset;
-          const extraOffset = waterDepth > 1.0
-            ? vSize * (waterDepth - 1.0)
-            : 0;
-          const bodyOffsetY = extraOffset;
-
-          ctx.beginPath();
-          ctx.rect(px + offset, drawY, vSize, drawH);
-          ctx.clip();
-          Game.Assets.drawTile(
-            ctx, drawAsset, '👷',
-            px + offset,
-            py + offset + bodyOffsetY,
-            vSize, vSize
-          );
-        }
-      } else {
-        Game.Assets.drawTile(ctx, drawAsset, '👷', px + offset, py + offset, vSize, vSize);
-      }
-
-      if (v.isSick) {
-        ctx.filter = 'none';
-      }
+      ctx.drawImage(
+        sheet,
+        currentFrame * dustFrameSize, 0, dustFrameSize, dustFrameSize,
+        dustX, dustY, dustSize, dustSize
+      );
 
       ctx.restore();
-
-      if (dustSheets.length > 0 && isActuallyMoving && waterDepth === 0) {
-        if (v._dustStyle === undefined) {
-          v._dustStyle = Math.floor(Math.random() * dustSheets.length);
-          v._dustOffset = Math.floor(Math.random() * dustFrameCount);
-        }
-
-        const currentFrame = (Math.floor(now / frameInterval) + v._dustOffset) % dustFrameCount;
-        const sheet = dustSheets[v._dustStyle];
-
-        const dustSize = ts * 1.035;
-        const dustX = px + (ts - dustSize) / 2;
-        const dustY = py + ts - dustSize - 2;
-
-        ctx.save();
-        ctx.globalAlpha = 0.75;
-
-        ctx.drawImage(
-          sheet,
-          currentFrame * dustFrameSize, 0, dustFrameSize, dustFrameSize,
-          dustX, dustY, dustSize, dustSize
-        );
-
-        ctx.restore();
-      }
     }
   }
+}
 
 });
