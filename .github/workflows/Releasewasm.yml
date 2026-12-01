@@ -155,11 +155,11 @@ jobs:
         run: npx capacitor-assets generate --android
 
       # 🔥 Gradle-Wrapper auf 8.9 pinnen (AGP-kompatibel, nicht 9.x)
-      - name: Pin Gradle wrapper to 8.9
-        working-directory: android
-        run: |
-          ./gradlew wrapper --gradle-version 8.9 --distribution-type all
-          cat gradle/wrapper/gradle-wrapper.properties
+      - name: Pin Gradle wrapper to 9.6.0
+  working-directory: android
+  run: |
+    ./gradlew wrapper --gradle-version 9.6.0 --distribution-type all
+    cat gradle/wrapper/gradle-wrapper.properties
 
       # 🔥 Package-Name fixen (package-Attribut im Manifest ENTFERNEN)
       - name: Fix package name
