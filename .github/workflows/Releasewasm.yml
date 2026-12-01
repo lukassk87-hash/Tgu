@@ -241,19 +241,10 @@ jobs:
               implementation "androidx.appcompat:appcompat:1.7.0"
               implementation project(':capacitor-android')
               implementation "androidx.browser:browser:1.8.0"
+              implementation "androidx.core:core-splashscreen:1.0.1"
               testImplementation "junit:junit:4.13.2"
               androidTestImplementation "androidx.test.ext:junit:1.1.5"
               androidTestImplementation "androidx.test.espresso:espresso-core:3.5.1"
-
-              // 🔥 androidx.core auf stabile Version zwingen (Fallback)
-              constraints {
-                  implementation("androidx.core:core:1.13.1") {
-                      because "1.19.1 requires API 37; pin to stable"
-                  }
-                  implementation("androidx.core:core-ktx:1.13.1") {
-                      because "1.19.1 requires API 37; pin to stable"
-                  }
-              }
           }
 
           apply from: 'capacitor.build.gradle'
