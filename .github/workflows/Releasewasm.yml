@@ -103,7 +103,7 @@ jobs:
           fi
           echo "SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-37" || echo "⚠️ android-37 nicht verfügbar, versuche 37.0"
+          "$SDKMANAGER" "platforms;android-37" || echo "⚠️ android-37 nicht verfügbar, versuche Preview-Channel"
           "$SDKMANAGER" "build-tools;37.0.0" || echo "⚠️ build-tools 37.0.0 nicht verfügbar"
           ls -la "$ANDROID_HOME/platforms" || true
 
@@ -154,12 +154,12 @@ jobs:
       - name: Generate Android Icons
         run: npx capacitor-assets generate --android
 
-      # 🔥 Gradle-Wrapper auf 8.9 pinnen (AGP-kompatibel, nicht 9.x)
+      # 🔥 Gradle-Wrapper auf 9.6.0 pinnen (AGP-Minimum)
       - name: Pin Gradle wrapper to 9.6.0
-  working-directory: android
-  run: |
-    ./gradlew wrapper --gradle-version 9.6.0 --distribution-type all
-    cat gradle/wrapper/gradle-wrapper.properties
+        working-directory: android
+        run: |
+          ./gradlew wrapper --gradle-version 9.6.0 --distribution-type all
+          cat gradle/wrapper/gradle-wrapper.properties
 
       # 🔥 Package-Name fixen (package-Attribut im Manifest ENTFERNEN)
       - name: Fix package name
