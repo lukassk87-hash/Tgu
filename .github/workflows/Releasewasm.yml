@@ -200,7 +200,7 @@ jobs:
 
               defaultConfig {
                   applicationId "de.siedlung.schulzeapp87"
-                  minSdk 24
+                  minSdk 26
                   targetSdk 36
                   versionCode 40
                   versionName "3.20"
