@@ -40,7 +40,6 @@ jobs:
       - name: Compile WASM from C++
         run: |
           echo "📝 Kompiliere WASM mit main()..."
-          
           emcc villager_optimized.cpp \
             -o villager_optimized.wasm \
             -O3 \
@@ -64,34 +63,16 @@ jobs:
             -s ALLOW_MEMORY_GROWTH=1 \
             -s INITIAL_MEMORY=16777216 \
             -s ERROR_ON_UNDEFINED_SYMBOLS=0
-          
           echo "✅ WASM kompiliert!"
           ls -lh villager_optimized.wasm
 
       - name: Debug WASM build
         run: |
-          echo ""
-          echo "========================================="
-          echo "🔍 WASM BUILD DEBUG"
-          echo "========================================="
-          echo ""
           echo "📦 WASM Dateigröße:"
           ls -lh villager_optimized.wasm
-          echo ""
-          echo "📄 Erste 200 Bytes der WASM (Hex):"
-          xxd villager_optimized.wasm | head -10 || echo "❌ xxd nicht verfügbar"
-          echo ""
-          echo "📋 WASM Exports:"
-          wasm-objdump -x villager_optimized.wasm 2>/dev/null | grep -E "Export" | head -20 || echo "⚠️ wasm-objdump nicht verfügbar"
-          echo ""
           echo "🔧 Emscripten Version:"
           emcc --version | head -1
-          echo ""
-          echo "========================================="
 
-      # ============================================================
-      # 🔥 WASM ALS DATEI KOPIEREN
-      # ============================================================
       - name: Copy WASM to www
         run: |
           cp villager_optimized.wasm www/
@@ -112,6 +93,20 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # 🔥 SDK 37 vorinstallieren (falls nicht vorhanden)
+      - name: Install Android SDK 37
+        run: |
+          set -e
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)
+          fi
+          echo "SDKMANAGER=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-37" || echo "⚠️ android-37 nicht verfügbar, versuche 37.0"
+          "$SDKMANAGER" "build-tools;37.0.0" || echo "⚠️ build-tools 37.0.0 nicht verfügbar"
+          ls -la "$ANDROID_HOME/platforms" || true
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
@@ -127,47 +122,8 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Copy WASM to android assets
-        run: |
-          mkdir -p android/app/src/main/assets/
-          cp villager_optimized.wasm android/app/src/main/assets/
-          echo "✅ WASM in android assets kopiert!"
-          ls -lh android/app/src/main/assets/villager_optimized.wasm
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Generate Android Icons
-        run: npx capacitor-assets generate --android
-
-      #######################################################################
-      # 🔥 PAKETNAMEN ÄNDERN
-      #######################################################################
-
-      - name: Fix package name
-        run: |
-          mkdir -p android/app/src/main/java/de/siedlung/schulzeapp87
-          
-          cat > android/app/src/main/java/de/siedlung/schulzeapp87/MainActivity.java << 'EOF'
-          package de.siedlung.schulzeapp87;
-
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-              }
-          }
-          EOF
-          
-          sed -i 's/package="com.tgu.shopapp"/package="de.siedlung.schulzeapp87"/g' android/app/src/main/AndroidManifest.xml
-          rm -rf android/app/src/main/java/com
-          
-          echo "✅ Package-Name gefixt!"
-
-      - name: Update capacitor.config.json
+      # 🔥 capacitor.config.json VOR cap sync schreiben
+      - name: Write capacitor.config.json
         run: |
           cat > capacitor.config.json << 'EOF'
           {
@@ -185,10 +141,53 @@ jobs:
           }
           EOF
 
-      #######################################################################
-      # 🔥 build.gradle
-      #######################################################################
+      - name: Copy WASM to android assets
+        run: |
+          mkdir -p android/app/src/main/assets/
+          cp villager_optimized.wasm android/app/src/main/assets/
+          echo "✅ WASM in android assets kopiert!"
+          ls -lh android/app/src/main/assets/villager_optimized.wasm
 
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Generate Android Icons
+        run: npx capacitor-assets generate --android
+
+      # 🔥 Gradle-Wrapper auf 8.9 pinnen (AGP-kompatibel, nicht 9.x)
+      - name: Pin Gradle wrapper to 8.9
+        working-directory: android
+        run: |
+          ./gradlew wrapper --gradle-version 8.9 --distribution-type all
+          cat gradle/wrapper/gradle-wrapper.properties
+
+      # 🔥 Package-Name fixen (package-Attribut im Manifest ENTFERNEN)
+      - name: Fix package name
+        run: |
+          mkdir -p android/app/src/main/java/de/siedlung/schulzeapp87
+
+          cat > android/app/src/main/java/de/siedlung/schulzeapp87/MainActivity.java << 'EOF'
+          package de.siedlung.schulzeapp87;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
+          # package-Attribut im Manifest entfernen (AGP 8+ verbietet es)
+          sed -i '/package="[^"]*"/d' android/app/src/main/AndroidManifest.xml
+          # alten com-Ordner entfernen (falls vorhanden)
+          rm -rf android/app/src/main/java/com || true
+          echo "✅ Package-Name gefixt!"
+          grep -n "package" android/app/src/main/AndroidManifest.xml || echo "(kein package-Attribut mehr – korrekt!)"
+
+      # 🔥 build.gradle ersetzen
       - name: Replace build.gradle with working version
         run: |
           cat > android/app/build.gradle << 'EOF'
@@ -196,12 +195,12 @@ jobs:
 
           android {
               namespace "de.siedlung.schulzeapp87"
-              compileSdk 36
+              compileSdk 37
 
               defaultConfig {
                   applicationId "de.siedlung.schulzeapp87"
                   minSdk 26
-                  targetSdk 36
+                  targetSdk 37
                   versionCode 40
                   versionName "3.20"
                   testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -225,15 +224,9 @@ jobs:
               }
 
               bundle {
-                  language {
-                      enableSplit = true
-                  }
-                  density {
-                      enableSplit = true
-                  }
-                  abi {
-                      enableSplit = true
-                  }
+                  language { enableSplit = true }
+                  density  { enableSplit = true }
+                  abi      { enableSplit = true }
               }
           }
 
@@ -251,15 +244,22 @@ jobs:
               testImplementation "junit:junit:4.13.2"
               androidTestImplementation "androidx.test.ext:junit:1.1.5"
               androidTestImplementation "androidx.test.espresso:espresso-core:3.5.1"
+
+              // 🔥 androidx.core auf stabile Version zwingen (Fallback)
+              constraints {
+                  implementation("androidx.core:core:1.13.1") {
+                      because "1.19.1 requires API 37; pin to stable"
+                  }
+                  implementation("androidx.core:core-ktx:1.13.1") {
+                      because "1.19.1 requires API 37; pin to stable"
+                  }
+              }
           }
 
           apply from: 'capacitor.build.gradle'
           EOF
 
-      #######################################################################
-      # 🔥 KEYSTORE
-      #######################################################################
-
+      # 🔥 Keystore
       - name: Decode Keystore
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
@@ -270,10 +270,7 @@ jobs:
           echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
           echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
 
-      #######################################################################
-      # 🔥 RELEASE BUILD
-      #######################################################################
-
+      # 🔥 Release-Build
       - name: Set ANDROID_HOME
         run: echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
 
@@ -285,10 +282,7 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --stacktrace --quiet
 
-      #######################################################################
-      # 🔥 ARTIFACTS
-      #######################################################################
-
+      # 🔥 Artifacts
       - name: Upload Release AAB
         uses: actions/upload-artifact@v4
         with:
