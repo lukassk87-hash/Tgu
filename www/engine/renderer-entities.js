@@ -538,21 +538,18 @@ _renderZombies(ctx, ts, dt, filter) {
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
     }
 
-    // ── Blickrichtung: Ausgangsbild schaut nach rechts.
-    //    Läuft der Zombie nach links → horizontal spiegeln.
+    // ── Blickrichtung: Standard rechts, bei Lauf nach links spiegeln ──
     let facingLeft = false;
     if (isActuallyMoving && z.targetX !== undefined) {
       facingLeft = z.targetX < z.renderX;
     }
 
-    // ── Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt) ──
+    // ── Frame-Auswahl aus villagerpics.js ──
+    // freeze = Zombie lebt (nicht tot), steht aber gerade (z.B. im Kampf)
     let drawAsset = z.asset;
     if (window.Game && Game.VillagerPics) {
-      drawAsset = Game.VillagerPics.getFrame(
-        { asset: z.asset, id: z.id },
-        performance.now(),
-        isActuallyMoving
-      );
+      const freeze = !isActuallyMoving && z.state !== 'dead';
+      drawAsset = Game.VillagerPics.getFrame(z, performance.now(), isActuallyMoving, freeze, drawAsset);
     }
 
     ctx.save();
@@ -885,6 +882,17 @@ _renderVillagers(ctx, ts, dt, now, filter) {
 
   const frameInterval = 50;
 
+  // States, in denen der Villager „unterwegs" ist → Frame einfrieren, wenn er steht
+  const MOVEMENT_STATES = new Set([
+    'moving', 'vdefend', 'vfightback', 'vfighting', 'zfighting',
+    'zfighting_wait', 'dragon_attack', 'attacking_raiders',
+    'returning_to_post', 'sick_walking_to_praxis', 'sick_walking_back',
+    'extinguish_go', 'extinguish_fetch', 'extinguish_return',
+    'fetch_water_storage', 'fetch_water_return',
+    'fetch_antibiotics_storage', 'fetch_antibiotics_return',
+    'repair_fetching', 'repair_returning'
+  ]);
+
   for (const v of this.vm.villagers.values()) {
     if (v.hidden) continue;
     if (!this._isVisible(v.renderX, v.renderY)) continue;
@@ -911,8 +919,11 @@ _renderVillagers(ctx, ts, dt, now, filter) {
     // Blickrichtung: Ausgangsbild schaut nach rechts.
     // Bei Bewegung nach links → horizontal spiegeln.
     let facingLeft = false;
-    if (v.state === 'moving' && v.targetX !== undefined && v.moveStartX !== undefined) {
-      facingLeft = v.targetX < v.moveStartX;
+    if (v.targetX !== undefined) {
+      const refX = (v.state === 'moving' && v.moveStartX !== undefined)
+        ? v.moveStartX
+        : v.renderX;
+      facingLeft = v.targetX < refX;
     }
 
     if (isActuallyMoving) {
@@ -944,13 +955,14 @@ _renderVillagers(ctx, ts, dt, now, filter) {
     if (v.job === 'warrior' && v.warriorLevel === 4) drawAsset = 'images/elite.webp';
     if (v.job === 'warrior' && v.warriorLevel === 5) drawAsset = 'images/lvl5.webp';
 
-    // Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt)
+    // Frame-Auswahl aus villagerpics.js
+    // freeze = in Bewegungs-State, aber steht gerade → letzten Frame behalten
     if (window.Game && Game.VillagerPics) {
-      drawAsset = Game.VillagerPics.getFrame(
-        { asset: drawAsset, id: v.id },
-        now,
-        isActuallyMoving
-      );
+      const inMovementState = MOVEMENT_STATES.has(v.state)
+        || v.task === 'returning_to_post'
+        || v.task === 'return_to_station';
+      const freeze = inMovementState && !isActuallyMoving;
+      drawAsset = Game.VillagerPics.getFrame(v, now, isActuallyMoving, freeze, drawAsset);
     }
 
     if (waterDepth > 0) {
@@ -1010,5 +1022,4 @@ _renderVillagers(ctx, ts, dt, now, filter) {
     }
   }
 }
-
 });
