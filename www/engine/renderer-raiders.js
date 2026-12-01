@@ -67,10 +67,10 @@ _renderRaiders(ctx, ts, dt, now, filter) {
     Game.Assets.drawTile(ctx, b.def.asset, b.def.emoji, px, py, bww, bhh);
 
     if (b.isBurning) {
-  const flameFrames = ['images/flamme.webp', 'images/flamme1.webp', 'images/flamme2.webp', 'images/flamme3.webp'];
-  const flameFrame = flameFrames[Math.floor(now / 200) % flameFrames.length];
-  Game.Assets.drawTile(ctx, flameFrame, '🔥', px, py, bww, bhh);
-}
+      const flameFrames = ['images/flamme.webp', 'images/flamme1.webp', 'images/flamme2.webp', 'images/flamme3.webp'];
+      const flameFrame = flameFrames[Math.floor(now / 200) % flameFrames.length];
+      Game.Assets.drawTile(ctx, flameFrame, '🔥', px, py, bww, bhh);
+    }
   }
 
   // Grenzsteine (blau)
@@ -107,7 +107,7 @@ _renderRaiders(ctx, ts, dt, now, filter) {
     }
   }
 
-  // Krieger (mit Filter und Wackeln)
+  // Krieger (mit Filter, Wackeln, Blickrichtung + Animation)
   const vSize = ts * 0.9;
   const offset = (ts - vSize) / 2;
 
@@ -129,15 +129,31 @@ _renderRaiders(ctx, ts, dt, now, filter) {
 
     const waterDepth = this._updateRaiderWaterDepth(w, dt);
 
-    ctx.save();
-
-    // ⚠️ NEU: Wackeln für Räuber (Villager-Prinzip)
+    // ── Bewegungs-Erkennung (vor Frame-Auswahl nötig) ──
     let isActuallyMoving = false;
     if (w.targetX !== undefined && w.targetY !== undefined) {
       const dx = w.renderX - w.targetX;
       const dy = w.renderY - w.targetY;
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
     }
+
+    // ── Blickrichtung: Standard rechts, bei Lauf nach links spiegeln ──
+    let facingLeft = false;
+    if (isActuallyMoving && w.targetX !== undefined) {
+      facingLeft = w.targetX < w.renderX;
+    }
+
+    // ── Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt) ──
+    let drawAsset = w.asset;
+    if (window.Game && Game.VillagerPics) {
+      drawAsset = Game.VillagerPics.getFrame(
+        { asset: w.asset, id: w.id },
+        now,
+        isActuallyMoving
+      );
+    }
+
+    ctx.save();
 
     if (isActuallyMoving) {
       const pivotX = px + ts / 2;
@@ -146,6 +162,13 @@ _renderRaiders(ctx, ts, dt, now, filter) {
       const angle = Math.sin(now * 0.015) * 0.04;
       ctx.rotate(angle);
       ctx.translate(-pivotX, -pivotY);
+    }
+
+    if (facingLeft) {
+      const pivotX = px + ts / 2;
+      ctx.translate(pivotX, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-pivotX, 0);
     }
 
     if (waterDepth > 0) {
@@ -164,7 +187,7 @@ _renderRaiders(ctx, ts, dt, now, filter) {
         ctx.clip();
         Game.Assets.drawTile(
           ctx,
-          w.asset,
+          drawAsset,
           '⚔️',
           px + offset,
           py + offset + bodyOffsetY,
@@ -175,7 +198,7 @@ _renderRaiders(ctx, ts, dt, now, filter) {
     } else {
       Game.Assets.drawTile(
         ctx,
-        w.asset,
+        drawAsset,
         '⚔️',
         px + offset,
         py + offset,

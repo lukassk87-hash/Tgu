@@ -505,92 +505,117 @@ _isWorkerAtHome(b) {
     // Absichtlich leer, um Fehler bei alten Aufrufen zu verhindern
   },
 
-  _renderZombies(ctx, ts, dt, filter) {
-    if (!this.zombieManager) return;
+_renderZombies(ctx, ts, dt, filter) {
+  if (!this.zombieManager) return;
 
-    const dustSheets = this._getDustSpriteSheets();
-    const dustFrameCount = this._dustFrameCount;
-    const dustFrameSize = this._dustFrameSize;
-    const frameInterval = 50;
+  const dustSheets = this._getDustSpriteSheets();
+  const dustFrameCount = this._dustFrameCount;
+  const dustFrameSize = this._dustFrameSize;
+  const frameInterval = 50;
 
-    const vSize = ts * 0.9;
-    const offset = (ts - vSize) / 2;
+  const vSize = ts * 0.9;
+  const offset = (ts - vSize) / 2;
 
-    for (const z of this.zombieManager.zombies) {
-      if (z.state === 'dead') continue;
-      if (!this._isVisible(z.renderX, z.renderY)) continue;
+  for (const z of this.zombieManager.zombies) {
+    if (z.state === 'dead') continue;
+    if (!this._isVisible(z.renderX, z.renderY)) continue;
 
-      if (z._combatUntil && z._combatUntil > performance.now()) {
-        this._spawnCombatMist(z.renderX, z.renderY);
+    if (z._combatUntil && z._combatUntil > performance.now()) {
+      this._spawnCombatMist(z.renderX, z.renderY);
+    }
+
+    if (filter === 'behind' && !this._isBehindObject(z)) continue;
+
+    const px = z.renderX * ts;
+    const py = z.renderY * ts;
+    const waterDepth = this._updateWaterDepth(z, dt);
+
+    // ── Bewegungs-Erkennung (vor der Frame-Auswahl nötig) ──
+    let isActuallyMoving = false;
+    if (z.targetX !== undefined && z.targetY !== undefined) {
+      const dx = z.renderX - z.targetX;
+      const dy = z.renderY - z.targetY;
+      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
+    }
+
+    // ── Blickrichtung: Ausgangsbild schaut nach rechts.
+    //    Läuft der Zombie nach links → horizontal spiegeln.
+    let facingLeft = false;
+    if (isActuallyMoving && z.targetX !== undefined) {
+      facingLeft = z.targetX < z.renderX;
+    }
+
+    // ── Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt) ──
+    let drawAsset = z.asset;
+    if (window.Game && Game.VillagerPics) {
+      drawAsset = Game.VillagerPics.getFrame(
+        { asset: z.asset, id: z.id },
+        performance.now(),
+        isActuallyMoving
+      );
+    }
+
+    ctx.save();
+
+    if (isActuallyMoving) {
+      const pivotX = px + ts / 2;
+      const pivotY = py + ts;
+      ctx.translate(pivotX, pivotY);
+      const angle = Math.sin(performance.now() * 0.015) * 0.04;
+      ctx.rotate(angle);
+      ctx.translate(-pivotX, -pivotY);
+    }
+
+    if (facingLeft) {
+      const pivotX = px + ts / 2;
+      ctx.translate(pivotX, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-pivotX, 0);
+    }
+
+    if (waterDepth > 0) {
+      const visibleFraction = Math.max(0, 1 - waterDepth * 0.5);
+      if (visibleFraction > 0) {
+        const drawH = vSize * visibleFraction;
+        const drawY = py + offset;
+        const extraOffset = waterDepth > 1.0 ? vSize * (waterDepth - 1.0) : 0;
+        const bodyOffsetY = extraOffset;
+
+        ctx.beginPath();
+        ctx.rect(px + offset, drawY, vSize, drawH);
+        ctx.clip();
+        Game.Assets.drawTile(ctx, drawAsset, '🧟', px + offset, py + offset + bodyOffsetY, vSize, vSize);
+      }
+    } else {
+      Game.Assets.drawTile(ctx, drawAsset, '🧟', px + offset, py + offset, vSize, vSize);
+    }
+
+    ctx.restore();
+
+    if (dustSheets.length > 0 && isActuallyMoving && waterDepth === 0) {
+      if (z._dustStyle === undefined) {
+        z._dustStyle = Math.floor(Math.random() * dustSheets.length);
+        z._dustOffset = Math.floor(Math.random() * dustFrameCount);
       }
 
-      if (filter === 'behind' && !this._isBehindObject(z)) continue;
+      const currentFrame = (Math.floor(performance.now() / frameInterval) + z._dustOffset) % dustFrameCount;
+      const sheet = dustSheets[z._dustStyle];
 
-      const px = z.renderX * ts;
-      const py = z.renderY * ts;
-      const waterDepth = this._updateWaterDepth(z, dt);
+      const dustSize = ts * 1.035;
+      const dustX = px + (ts - dustSize) / 2;
+      const dustY = py + ts - dustSize - 2;
 
       ctx.save();
-
-      let isActuallyMoving = false;
-      if (z.targetX !== undefined && z.targetY !== undefined) {
-        const dx = z.renderX - z.targetX;
-        const dy = z.renderY - z.targetY;
-        if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
-      }
-
-      if (isActuallyMoving) {
-        const pivotX = px + ts / 2;
-        const pivotY = py + ts;
-        ctx.translate(pivotX, pivotY);
-        const angle = Math.sin(performance.now() * 0.015) * 0.04;
-        ctx.rotate(angle);
-        ctx.translate(-pivotX, -pivotY);
-      }
-
-      if (waterDepth > 0) {
-        const visibleFraction = Math.max(0, 1 - waterDepth * 0.5);
-        if (visibleFraction > 0) {
-          const drawH = vSize * visibleFraction;
-          const drawY = py + offset;
-          const extraOffset = waterDepth > 1.0 ? vSize * (waterDepth - 1.0) : 0;
-          const bodyOffsetY = extraOffset;
-
-          ctx.beginPath();
-          ctx.rect(px + offset, drawY, vSize, drawH);
-          ctx.clip();
-          Game.Assets.drawTile(ctx, z.asset, '🧟', px + offset, py + offset + bodyOffsetY, vSize, vSize);
-        }
-      } else {
-        Game.Assets.drawTile(ctx, z.asset, '🧟', px + offset, py + offset, vSize, vSize);
-      }
-
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(
+        sheet,
+        currentFrame * dustFrameSize, 0, dustFrameSize, dustFrameSize,
+        dustX, dustY, dustSize, dustSize
+      );
       ctx.restore();
-
-      if (dustSheets.length > 0 && isActuallyMoving && waterDepth === 0) {
-        if (z._dustStyle === undefined) {
-          z._dustStyle = Math.floor(Math.random() * dustSheets.length);
-          z._dustOffset = Math.floor(Math.random() * dustFrameCount);
-        }
-
-        const currentFrame = (Math.floor(performance.now() / frameInterval) + z._dustOffset) % dustFrameCount;
-        const sheet = dustSheets[z._dustStyle];
-
-        const dustSize = ts * 1.035;
-        const dustX = px + (ts - dustSize) / 2;
-        const dustY = py + ts - dustSize - 2;
-
-        ctx.save();
-        ctx.globalAlpha = 0.75;
-        ctx.drawImage(
-          sheet,
-          currentFrame * dustFrameSize, 0, dustFrameSize, dustFrameSize,
-          dustX, dustY, dustSize, dustSize
-        );
-        ctx.restore();
-      }
     }
-  },
+  }
+},
 
   _renderBuildSites(ctx, ts, dt) {
     for (const b of this.world.buildSites) {
