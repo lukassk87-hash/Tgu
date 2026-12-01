@@ -341,32 +341,54 @@ raider: {
    * WICHTIG: Steht der Villager, wird IMMER Frame 0 zurückgegeben.
    * Nur während der Bewegung wechseln die Frames.
    */
-  function getFrame(v, now, moving) {
-    const data = _getGroupData(v.asset);
+/**
+ * Liefert das aktuelle Frame-Bild für eine Entität.
+ * @param {object} entity – Objekt mit id; _lastFrameIndex wird hier gespeichert
+ * @param {number} now – performance.now()
+ * @param {boolean} moving – true = bewegt sich, false = steht
+ * @param {boolean} freeze – true = letzten Frame einfrieren statt auf 0 zurück
+ * @param {string} assetOverride – optional: Asset-Pfad statt entity.asset
+ *
+ * WICHTIG: Steht die Entität und freeze ist false, wird IMMER Frame 0
+ * zurückgegeben. Bei freeze=true bleibt der zuletzt aktive Frame stehen.
+ */
+function getFrame(entity, now, moving, freeze, assetOverride) {
+  const asset = assetOverride || entity.asset;
+  const data = _getGroupData(asset);
 
-    if (!data.frames || data.frames.length <= 1) {
-      return data.frames[0];
-    }
-
-    // Steht → Frame 0 (kein Wechsel)
-    if (!moving) {
-      return data.frames[0];
-    }
-
-    const msPerFrame = data.msPerFrame || MS_PER_FRAME_DEFAULT;
-    const total = data.frames.length;
-    const phase = _phaseFor(v.id || 0);
-    const t = (now / msPerFrame) + phase * total;
-
-    let idx;
-    if (data.loop) {
-      idx = Math.floor(t) % total;
-      if (idx < 0) idx += total;
-    } else {
-      idx = Math.min(total - 1, Math.floor(t));
-    }
-    return data.frames[idx];
+  if (!data.frames || data.frames.length <= 1) {
+    return data.frames[0];
   }
+
+  // Steht → Frame 0 oder eingefrorener letzter Frame
+  if (!moving) {
+    if (freeze) {
+      const lastIdx = entity._lastFrameIndex;
+      if (lastIdx !== undefined && lastIdx >= 0 && lastIdx < data.frames.length) {
+        return data.frames[lastIdx];
+      }
+    }
+    return data.frames[0];
+  }
+
+  const msPerFrame = data.msPerFrame || MS_PER_FRAME_DEFAULT;
+  const total = data.frames.length;
+  const phase = _phaseFor(entity.id || 0);
+  const t = (now / msPerFrame) + phase * total;
+
+  let idx;
+  if (data.loop) {
+    idx = Math.floor(t) % total;
+    if (idx < 0) idx += total;
+  } else {
+    idx = Math.min(total - 1, Math.floor(t));
+  }
+
+  // Letzten Frame merken (für freeze)
+  entity._lastFrameIndex = idx;
+
+  return data.frames[idx];
+}
 
   function setGroup(name, data) {
     GROUPS[name] = data;
