@@ -143,14 +143,12 @@ _renderRaiders(ctx, ts, dt, now, filter) {
       facingLeft = w.targetX < w.renderX;
     }
 
-    // ── Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt) ──
+    // ── Frame-Auswahl aus villagerpics.js ──
+    // freeze = Räuber lebt, steht aber gerade (z.B. im Kampf)
     let drawAsset = w.asset;
     if (window.Game && Game.VillagerPics) {
-      drawAsset = Game.VillagerPics.getFrame(
-        { asset: w.asset, id: w.id },
-        now,
-        isActuallyMoving
-      );
+      const freeze = !isActuallyMoving;
+      drawAsset = Game.VillagerPics.getFrame(w, now, isActuallyMoving, freeze, drawAsset);
     }
 
     ctx.save();
