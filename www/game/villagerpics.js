@@ -52,7 +52,11 @@ Game.VillagerPics = (() => {
       loop: true
     },
     angler: {
-      frames: ['images/villager-angler-rot.webp'],
+      frames: [
+          'images/fischer2.png',
+      'images/fischer1.png',
+      'images/fischer3.png', 
+      ],
       msPerFrame: MS_PER_FRAME_DEFAULT,
       loop: true
     },
@@ -244,7 +248,27 @@ Game.VillagerPics = (() => {
       frames: ['images/krank.webp'],
       msPerFrame: MS_PER_FRAME_DEFAULT,
       loop: true
-    }
+    },
+    zombie: {
+  frames: [
+    'images/zombie1.png',
+    'images/zombie2.png',
+    'images/zombie3.png'
+  ],
+  msPerFrame: MS_PER_FRAME_DEFAULT,
+  loop: true
+},
+
+raider: {
+  frames: [
+    'images/raider1.png',
+    'images/raider2.png',
+    'images/raider3.png'
+  ],
+  msPerFrame: MS_PER_FRAME_DEFAULT,
+  loop: true
+},
+    
   };
 
   // ── Mapping: Asset-Pfad (aus villager.js) → Gruppe ──────
@@ -274,7 +298,9 @@ Game.VillagerPics = (() => {
     'images/schlachter.webp':               'schlachter',
     'images/fuetterer.webp':                'fuetterer',
     'images/magier.webp':                   'magier',
-    'images/krank.webp':                    'krank'
+    'images/krank.webp':                    'krank',
+    'images/zombie.webp': 'zombie',
+    'images/villager-krieger-blau.webp': 'raider',
   };
 
   // ── Frame-Logik ──────────────────────────────────────────
