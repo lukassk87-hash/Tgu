@@ -297,12 +297,16 @@ Game.Renderer = class Renderer {
     this.updateFrostbolts(now);
 
     this._renderDecorations(ctx, ts);
-    this._renderGrowingTrees(ctx, ts, now);
-    this._renderGravestones(ctx, ts);
-    this._renderFish(ctx, ts, now);
+this._renderGrowingTrees(ctx, ts, now);
+this._renderGravestones(ctx, ts);
+this._renderFish(ctx, ts, now);
 
-    // ---- PHASE A: Felder (immer unter Entitäten) ----
-    this._renderFields(ctx, ts, dt);
+// Bäume im Territorium (dynamisch) + fallende Bäume
+this._renderTreesAndStones(ctx, ts);
+this._renderFallingTrees(ctx, ts, now);
+
+// ---- PHASE A: Felder (immer unter Entitäten) ----
+this._renderFields(ctx, ts, dt);
 
     // ---- PHASE A: Entitäten, die hinter Gebäuden/Steinen/Bäumen stehen ----
     this._renderVillagers(ctx, ts, dt, now, 'behind');

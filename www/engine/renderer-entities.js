@@ -538,18 +538,22 @@ _renderZombies(ctx, ts, dt, filter) {
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
     }
 
-    // ── Blickrichtung: Standard rechts, bei Lauf nach links spiegeln ──
+    // ── Blickrichtung: Ausgangsbild schaut nach rechts.
+    //    Läuft der Zombie nach links → horizontal spiegeln.
     let facingLeft = false;
     if (isActuallyMoving && z.targetX !== undefined) {
       facingLeft = z.targetX < z.renderX;
     }
 
-    // ── Frame-Auswahl aus villagerpics.js ──
-    // freeze = Zombie lebt (nicht tot), steht aber gerade (z.B. im Kampf)
+    // ── Frame-Auswahl aus villagerpics.js (nur wenn er sich bewegt) ──
     let drawAsset = z.asset;
     if (window.Game && Game.VillagerPics) {
-      const freeze = !isActuallyMoving && z.state !== 'dead';
-      drawAsset = Game.VillagerPics.getFrame(z, performance.now(), isActuallyMoving, freeze, drawAsset);
+      drawAsset = Game.VillagerPics.getFrame(
+        { asset: z.asset, id: z.id },
+        performance.now(),
+        isActuallyMoving,
+        false
+      );
     }
 
     ctx.save();
@@ -613,8 +617,7 @@ _renderZombies(ctx, ts, dt, filter) {
     }
   }
 },
-
-  _renderBuildSites(ctx, ts, dt) {
+_renderBuildSites(ctx, ts, dt) {
     for (const b of this.world.buildSites) {
       if (!this._isVisible(b.x, b.y)) continue;
       const px = b.x * ts, py = b.y * ts;
@@ -742,37 +745,89 @@ _renderZombies(ctx, ts, dt, filter) {
     // Deko ist in den Boden-Chunks eingebacken
   },
 
-  _renderTreesAndStones(ctx, ts) {
-    // Bäume und Steine sind in den Hindernis-Chunks eingebacken
-  },
+ _renderTreesAndStones(ctx, ts) {
+  const w = this.world;
+  if (!w._territoryCacheReady) w._rebuildTerritoryCache();
 
-  _renderGrowingTrees(ctx, ts, now) {
-    const w = this.world;
-    const total = w.TREE_GROWTH_MS || 240000;
+  const trees = w._territoryTreeCache;
+  if (!trees || trees.length === 0) return;
 
-    for (let i = 0; i < w.growingTrees.length; i++) {
-      const tree = w.growingTrees[i];
-      if (tree.growthUntil === null) continue;
-      if (!this._isVisible(tree.x, tree.y)) continue;
+  for (let i = 0; i < trees.length; i++) {
+    const tree = trees[i];
+    if (tree.growthUntil !== null) continue;
+    if (!this._isVisible(tree.x, tree.y)) continue;
 
-      const remaining = tree.growthUntil - now;
-      if (remaining <= 0) {
-        continue;
-      }
+    const px = tree.x * ts;
+    const py = tree.y * ts;
+    Game.Assets.drawTile(ctx, 'images/icon_baum.webp', '🌳', px, py, ts * 2, ts * 2);
+  }
+},
 
-      const progress = 1 - Math.min(1, remaining / total);
-      const scale = 0.2 + progress * 0.8;
-      const bww = ts * 2 * scale;
-      const bhh = ts * 2 * scale;
-      const offsetX = (ts * 2 - bww) / 2;
-      const offsetY = (ts * 2 - bhh);
+_renderFallingTrees(ctx, ts, now) {
+  const w = this.world;
+  if (!w.fallingTrees || w.fallingTrees.length === 0) return;
 
-      Game.Assets.drawTile(
-        ctx, 'images/icon_baum.webp', '🌱',
-        tree.x * ts + offsetX, tree.y * ts + offsetY, bww, bhh
-      );
+  const list = w.fallingTrees;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const ft = list[i];
+    const elapsed = now - ft.startTime;
+    const fallDuration = ft.fallDuration || (ft.duration * 0.5);
+    const totalDuration = ft.duration;
+
+    // Fall-Phase: Frames durchlaufen
+    // Liege-Phase: letzter Frame bleibt stehen
+    let frameIdx;
+    if (elapsed < fallDuration) {
+      const t = Math.min(1, Math.max(0, elapsed / fallDuration));
+      frameIdx = Math.min(ft.frames.length - 1, Math.floor(t * ft.frames.length));
+    } else {
+      frameIdx = ft.frames.length - 1;
     }
-  },
+
+    const asset = ft.frames[frameIdx];
+
+    if (this._isVisible(ft.x, ft.y)) {
+      const drawW = ts * 4;
+      const drawH = drawW * 9 / 16;
+      const drawX = ft.x * ts + ts - drawW / 2;
+      const drawY = ft.y * ts + ts * 2 - drawH;
+
+      Game.Assets.drawTile(ctx, asset, '🌳', drawX, drawY, drawW, drawH);
+    }
+
+    if (elapsed >= totalDuration) {
+      list.splice(i, 1);
+    }
+  }
+},
+
+_renderGrowingTrees(ctx, ts, now) {
+  const w = this.world;
+  const total = w.TREE_GROWTH_MS || 240000;
+
+  for (let i = 0; i < w.growingTrees.length; i++) {
+    const tree = w.growingTrees[i];
+    if (tree.growthUntil === null) continue;
+    if (!this._isVisible(tree.x, tree.y)) continue;
+
+    const remaining = tree.growthUntil - now;
+    if (remaining <= 0) {
+      continue;
+    }
+
+    const progress = 1 - Math.min(1, remaining / total);
+    const scale = 0.2 + progress * 0.8;
+    const bww = ts * 2 * scale;
+    const bhh = ts * 2 * scale;
+    const offsetX = (ts * 2 - bww) / 2;
+    const offsetY = (ts * 2 - bhh);
+
+    Game.Assets.drawTile(
+      ctx, 'images/icon_baum.webp', '🌱',
+      tree.x * ts + offsetX, tree.y * ts + offsetY, bww, bhh
+    );
+  }
+},
 
   _renderFish(ctx, ts, now) {
     const w = this.world;
@@ -882,17 +937,6 @@ _renderVillagers(ctx, ts, dt, now, filter) {
 
   const frameInterval = 50;
 
-  // States, in denen der Villager „unterwegs" ist → Frame einfrieren, wenn er steht
-  const MOVEMENT_STATES = new Set([
-    'moving', 'vdefend', 'vfightback', 'vfighting', 'zfighting',
-    'zfighting_wait', 'dragon_attack', 'attacking_raiders',
-    'returning_to_post', 'sick_walking_to_praxis', 'sick_walking_back',
-    'extinguish_go', 'extinguish_fetch', 'extinguish_return',
-    'fetch_water_storage', 'fetch_water_return',
-    'fetch_antibiotics_storage', 'fetch_antibiotics_return',
-    'repair_fetching', 'repair_returning'
-  ]);
-
   for (const v of this.vm.villagers.values()) {
     if (v.hidden) continue;
     if (!this._isVisible(v.renderX, v.renderY)) continue;
@@ -916,14 +960,29 @@ _renderVillagers(ctx, ts, dt, now, filter) {
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
     }
 
+    // ── Arbeits-Zustände ──
+   const workingStates = new Set([
+  'harvesting_hit',
+  'harvesting',
+  'building',
+  'repairing',
+  'fishing_dive',
+  'post_fell_wait'      // ← NEU
+]);
+    const isWorking = workingStates.has(v.state);
+
     // Blickrichtung: Ausgangsbild schaut nach rechts.
-    // Bei Bewegung nach links → horizontal spiegeln.
     let facingLeft = false;
-    if (v.targetX !== undefined) {
-      const refX = (v.state === 'moving' && v.moveStartX !== undefined)
-        ? v.moveStartX
-        : v.renderX;
-      facingLeft = v.targetX < refX;
+
+    if (isWorking && v._reservedTree) {
+      facingLeft = v._reservedTree.x < v.renderX;
+    } else if (isWorking && v._reservedStone) {
+      facingLeft = v._reservedStone.cx < v.renderX;
+    } else if (isWorking && v.buildTargetId) {
+      const bt = this.world.buildings.get(v.buildTargetId);
+      if (bt) facingLeft = bt.x < v.renderX;
+    } else if (v.state === 'moving' && v.targetX !== undefined && v.moveStartX !== undefined) {
+      facingLeft = v.targetX < v.moveStartX;
     }
 
     if (isActuallyMoving) {
@@ -955,14 +1014,34 @@ _renderVillagers(ctx, ts, dt, now, filter) {
     if (v.job === 'warrior' && v.warriorLevel === 4) drawAsset = 'images/elite.webp';
     if (v.job === 'warrior' && v.warriorLevel === 5) drawAsset = 'images/lvl5.webp';
 
-    // Frame-Auswahl aus villagerpics.js
-    // freeze = in Bewegungs-State, aber steht gerade → letzten Frame behalten
+    // Frame-Auswahl aus villagerpics.js (Laufen ODER Arbeiten)
     if (window.Game && Game.VillagerPics) {
-      const inMovementState = MOVEMENT_STATES.has(v.state)
-        || v.task === 'returning_to_post'
-        || v.task === 'return_to_station';
-      const freeze = inMovementState && !isActuallyMoving;
-      drawAsset = Game.VillagerPics.getFrame(v, now, isActuallyMoving, freeze, drawAsset);
+      drawAsset = Game.VillagerPics.getFrame(
+        { asset: drawAsset, id: v.id },
+        now,
+        isActuallyMoving,
+        isWorking
+      );
+
+      // ── Partikel beim Aufprall-Frame (stein_work3) ──
+      if (v.state === 'harvesting_hit' && v._reservedStone) {
+        const groupData = Game.VillagerPics.GROUPS['steinmetz'];
+        if (groupData && groupData.workFrames) {
+          const wf = groupData.workFrames;
+          const ms = groupData.workMsPerFrame || 200;
+          const phase = ((v.id || 0) * 0.37) % 1;
+          const t = (now / ms) + phase * wf.length;
+          const idx = Math.floor(t) % wf.length;
+          const isImpactFrame = (idx === wf.length - 1); // letzter Frame = Aufprall
+
+          if (isImpactFrame && v._lastWorkFrameIdx !== idx) {
+            this.spawnHarvestParticles(v._reservedStone.cx, v._reservedStone.cy + 1, 'stone');
+          }
+          v._lastWorkFrameIdx = idx;
+        }
+      } else {
+        v._lastWorkFrameIdx = -1;
+      }
     }
 
     if (waterDepth > 0) {

@@ -330,19 +330,26 @@ Object.assign(Game.Renderer.prototype, {
         this._drawStone(ctx, stone, baseX, baseY, ts, tilesPerChunk);
       }
 
-      // Ausgewachsene Bäume
-      for (const tree of w.trees.values()) {
-        if (tree.growthUntil !== null) continue;
-        if (tree.x + 1 < baseX || tree.x > baseX + tilesPerChunk - 1) continue;
-        if (tree.y + 1 < baseY || tree.y > baseY + tilesPerChunk - 1) continue;
+     // Ausgewachsene Bäume (nur AUSSERHALB Territorium einbacken)
+for (const tree of w.trees.values()) {
+  if (tree.growthUntil !== null) continue;
 
-        const px = (tree.x - baseX) * ts;
-        const py = (tree.y - baseY) * ts;
-        const tw = ts * 2;
-        const th = ts * 2;
+  // Baum mit mind. einer Tile im Territorium → dynamisch, nicht backen
+  if (w.isInTerritory(tree.x, tree.y) ||
+      w.isInTerritory(tree.x + 1, tree.y) ||
+      w.isInTerritory(tree.x, tree.y + 1) ||
+      w.isInTerritory(tree.x + 1, tree.y + 1)) continue;
 
-        Game.Assets.drawTile(ctx, 'images/icon_baum.webp', '🌳', px, py, tw, th);
-      }
+  if (tree.x + 1 < baseX || tree.x > baseX + tilesPerChunk - 1) continue;
+  if (tree.y + 1 < baseY || tree.y > baseY + tilesPerChunk - 1) continue;
+
+  const px = (tree.x - baseX) * ts;
+  const py = (tree.y - baseY) * ts;
+  const tw = ts * 2;
+  const th = ts * 2;
+
+  Game.Assets.drawTile(ctx, 'images/icon_baum.webp', '🌳', px, py, tw, th);
+}
 
       // Wachsende Bäume (Sprösslinge)
       const total = w.TREE_GROWTH_MS || 240000;
