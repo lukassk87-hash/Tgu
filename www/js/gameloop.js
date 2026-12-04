@@ -199,72 +199,69 @@ if (isMage) continue;
   // ══════════════════════════════════════════════════════════════════════════
   // Treibt Neubauten und Reparaturen voran.
   // ══════════════════════════════════════════════════════════════════════════
-  function blockBuildSites(isDragonAttack) {
-    for (const b of world.buildSites) {
-      if (b.ruined && isDragonAttack) continue;
+ function blockBuildSites(isDragonAttack) {
+  for (const b of world.buildSites) {
+    if (b.ruined && isDragonAttack) continue;
 
-      // Reparatur-Validierung
-      if (b.isBeingRepaired && b.builderId !== null) {
-        const builder = vm.villagers.get(b.builderId);
-        const isValidBuilder = builder && (
-          builder.task === 'repair_fetch_storage' ||
-          builder.task === 'repair_return' ||
-          builder.state === 'repairing'
-        );
-        if (!isValidBuilder) {
-          b.isBeingRepaired = false;
-          b.builderId = null;
-          b.progress = 0;
-        }
-      }
-
-      if (b.builderId === null) continue;
+    // Reparatur-Validierung
+    if (b.isBeingRepaired && b.builderId !== null) {
       const builder = vm.villagers.get(b.builderId);
-      if (!builder) continue;
-
-      if (isDragonAttack && !b.ruined) {
+      const isValidBuilder = builder && (
+        builder.task === 'repair_fetch_storage' ||
+        builder.task === 'repair_return' ||
+        builder.state === 'repairing'
+      );
+      if (!isValidBuilder) {
+        b.isBeingRepaired = false;
         b.builderId = null;
-        builder.state = 'idle';
-        builder.task = 'go_home';
-        continue;
+        b.progress = 0;
       }
+    }
 
-      // Reparatur-Fortschritt
-      if (b.isBeingRepaired) {
-        if (builder.state === 'repairing') {
-          b.progress = (b.progress || 0) + 1;
-          if (b.progress >= b.buildTime) {
-            b.ruined = false;
-            b.isBeingRepaired = false;
-            b.progress = 0;
-            b.builderId = null;
-            world.onBuildingComplete(b);
-            builder.state = 'idle';
-            builder.task = null;
-            builder._repairBuildingId = null;
-            const tiles = world.getBuildingTiles(b);
-            renderer.markStaticDirty(tiles);
-            world.invalidateTerritoryCache();
-          }
-        }
-        continue;
-      }
+    if (b.builderId === null) continue;
+    const builder = vm.villagers.get(b.builderId);
+    if (!builder) continue;
 
-      // Neubau-Fortschritt
-      if (builder.state === 'building') {
-        b.progress++;
+    if (isDragonAttack && !b.ruined) {
+      b.builderId = null;
+      builder.state = 'idle';
+      builder.task = 'go_home';
+      continue;
+    }
+
+    // Reparatur-Fortschritt
+    if (b.isBeingRepaired) {
+      if (builder.state === 'repairing') {
+        b.progress = (b.progress || 0) + 1;
         if (b.progress >= b.buildTime) {
-          world.onBuildingComplete(b);
-          builder.state = 'idle';
-          builder.task = null;
-          builder.buildTargetId = null;
+          b.ruined = false;
+          b.isBeingRepaired = false;
+          b.progress = 0;
           b.builderId = null;
+          world.onBuildingComplete(b);
+          builder._repairBuildingId = null;
+          vm.sendBuilderHome(builder);
           const tiles = world.getBuildingTiles(b);
           renderer.markStaticDirty(tiles);
+          world.invalidateTerritoryCache();
         }
+      }
+      continue;
+    }
+
+    // Neubau-Fortschritt
+    if (builder.state === 'building') {
+      b.progress++;
+      if (b.progress >= b.buildTime) {
+        world.onBuildingComplete(b);
+        vm.sendBuilderHome(builder);
+        b.builderId = null;
+        const tiles = world.getBuildingTiles(b);
+        renderer.markStaticDirty(tiles);
       }
     }
   }
+}
 
 
   // ══════════════════════════════════════════════════════════════════════════
