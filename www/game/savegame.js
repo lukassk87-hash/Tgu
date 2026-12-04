@@ -812,6 +812,13 @@ Game.SaveGame = {
           v.hidden = true;
         }
 
+if (v.state === 'post_fell_wait') {
+  v.state = 'idle';
+  v.task = null;
+  v.hidden = true;
+  v._postFellUntil = 0;
+}
+
         if (v.state === 'working' && !v.workplaceId) {
           v.state = 'idle';
           v.job = 'free';

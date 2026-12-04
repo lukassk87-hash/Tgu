@@ -24,33 +24,7 @@ Game.VillagerPics = (() => {
       msPerFrame: MS_PER_FRAME_DEFAULT,
       loop: true
     },
-    holzfaeller: {
-      frames: [
-          'images/holzfaeller4.png',
-      'images/holzfaeller7.png',
-      'images/holzfaeller8.png',
-      ],
-      msPerFrame: MS_PER_FRAME_DEFAULT,
-      loop: true
-    },
-    steinmetz: {
-      frames: [
-          'images/stein3.png',
-      'images/stein2.png',
-      'images/stein1.png',
-      ],
-      msPerFrame: MS_PER_FRAME_DEFAULT,
-      loop: true
-    },
-    bauer: {
-      frames: [
-           'images/bauer1.png',
-      'images/bauer2.png',
-      'images/bauer3.png',
-      ],
-      msPerFrame: MS_PER_FRAME_DEFAULT,
-      loop: true
-    },
+   
     angler: {
       frames: [
           'images/fischer2.png',
@@ -108,15 +82,65 @@ Game.VillagerPics = (() => {
       msPerFrame: MS_PER_FRAME_DEFAULT,
       loop: true
     },
-    baumeister: {
-      frames: [
-           'images/bau2.png',
-      'images/bau1.png',
-      'images/bau3.png',
-      ],
-      msPerFrame: MS_PER_FRAME_DEFAULT,
-      loop: true
-    },
+    holzfaeller: {
+  frames: [
+    'images/holzfaeller4.png',
+    'images/holzfaeller7.png',
+    'images/holzfaeller8.png'
+  ],
+  msPerFrame: MS_PER_FRAME_DEFAULT,
+  loop: true,
+  workFrames: [
+    'images/holzfaeller_work1.png',
+    'images/holzfaeller_work2.png',
+    'images/holzfaeller_work3.png'
+  ],
+  workMsPerFrame: 200
+},
+steinmetz: {
+  frames: [
+    'images/stein3.png',
+    'images/stein2.png',
+    'images/stein1.png'
+  ],
+  msPerFrame: MS_PER_FRAME_DEFAULT,
+  loop: true,
+  workFrames: [
+    'images/stein_work1.png',
+    'images/stein_work2.png',
+    'images/stein_work3.png'
+  ],
+  workMsPerFrame: 200
+},
+bauer: {
+  frames: [
+    'images/bauer1.png',
+    'images/bauer2.png',
+    'images/bauer3.png'
+  ],
+  msPerFrame: MS_PER_FRAME_DEFAULT,
+  loop: true,
+  workFrames: [
+    'images/bauer_work1.png',
+    'images/bauer_work2.png'
+  ],
+  workMsPerFrame: 400
+},
+baumeister: {
+  frames: [
+    'images/bau2.png',
+    'images/bau1.png',
+    'images/bau3.png'
+  ],
+  msPerFrame: MS_PER_FRAME_DEFAULT,
+  loop: true,
+  workFrames: [
+    'images/bau_work1.png',
+    'images/bau_work2.png',
+    'images/bau_work3.png'
+  ],
+  workMsPerFrame: 200
+},
     feuerwehrmann: {
       frames: [
            'images/feuerm1.png',
@@ -352,28 +376,33 @@ raider: {
  * WICHTIG: Steht die Entität und freeze ist false, wird IMMER Frame 0
  * zurückgegeben. Bei freeze=true bleibt der zuletzt aktive Frame stehen.
  */
-function getFrame(entity, now, moving, freeze, assetOverride) {
-  const asset = assetOverride || entity.asset;
-  const data = _getGroupData(asset);
+function getFrame(v, now, moving, working = false) {
+  const data = _getGroupData(v.asset);
 
   if (!data.frames || data.frames.length <= 1) {
     return data.frames[0];
   }
 
-  // Steht → Frame 0 oder eingefrorener letzter Frame
-  if (!moving) {
-    if (freeze) {
-      const lastIdx = entity._lastFrameIndex;
-      if (lastIdx !== undefined && lastIdx >= 0 && lastIdx < data.frames.length) {
-        return data.frames[lastIdx];
-      }
-    }
+  // Arbeits-Animation hat Vorrang, wenn gearbeitet wird
+  if (working && data.workFrames && data.workFrames.length > 0) {
+    const wf = data.workFrames;
+    const ms = data.workMsPerFrame || data.msPerFrame || MS_PER_FRAME_DEFAULT;
+    const total = wf.length;
+    const phase = _phaseFor(v.id || 0);
+    const t = (now / ms) + phase * total;
+    let idx = Math.floor(t) % total;
+    if (idx < 0) idx += total;
+    return wf[idx];
+  }
+
+  // Steht UND arbeitet nicht → Frame 0
+  if (!moving && !working) {
     return data.frames[0];
   }
 
   const msPerFrame = data.msPerFrame || MS_PER_FRAME_DEFAULT;
   const total = data.frames.length;
-  const phase = _phaseFor(entity.id || 0);
+  const phase = _phaseFor(v.id || 0);
   const t = (now / msPerFrame) + phase * total;
 
   let idx;
@@ -383,10 +412,6 @@ function getFrame(entity, now, moving, freeze, assetOverride) {
   } else {
     idx = Math.min(total - 1, Math.floor(t));
   }
-
-  // Letzten Frame merken (für freeze)
-  entity._lastFrameIndex = idx;
-
   return data.frames[idx];
 }
 

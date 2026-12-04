@@ -38,6 +38,7 @@ Game.World = class World {
     this.STONE_BUCKET = 16;
 
     this.growingTrees = [];
+    this.fallingTrees = [];
 
     this.blockedByTree = new Uint8Array(width * height);
     this.blockedByStone = new Uint8Array(width * height);

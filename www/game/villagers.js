@@ -396,6 +396,42 @@ Game.VillagerManager = class VillagerManager {
     this.startMove(v, post.x, post.y + (post.h || 1) - 1);
   }
 
+sendBuilderHome(v) {
+  if (!v) return;
+
+  // Builder-ID am Gebäude zurücksetzen, bevor buildTargetId genullt wird
+  if (v.buildTargetId) {
+    const b = this.world.buildings.get(v.buildTargetId);
+    if (b && b.builderId === v.id) b.builderId = null;
+  }
+
+  v.buildTargetId = null;
+  v.task = null;
+  v.state = 'idle';
+
+  // Ziel: Haus, sonst Schloss
+  let target = null;
+  if (v.homeId) {
+    const home = this.world.buildings.get(v.homeId);
+    if (home && home.built && !home.ruined) target = home;
+  }
+  if (!target && this.world.castleId) {
+    const castle = this.world.buildings.get(this.world.castleId);
+    if (castle && castle.built && !castle.ruined) target = castle;
+  }
+
+  if (!target) {
+    v.hidden = true;
+    this._idleVillagers.add(v.id);
+    return;
+  }
+
+  v.task = 'return_home';
+  v.state = 'moving';
+  v.hidden = false;
+  this.startMove(v, target.x, target.y + (target.h || 1) - 1);
+}
+
   assignToFireStation(v, b, role = 'firefighter') {
     if (!v || !b) return false;
     if (!b.def.fireStationSlots) return false;
@@ -717,6 +753,34 @@ Game.VillagerManager = class VillagerManager {
         }
       }
 
+if (v.state === 'post_fell_wait') {
+  if (now >= v._postFellUntil) {
+    v._postFellUntil = 0;
+    v.state = 'idle';
+    v.task = null;
+
+    const b = this.world.buildings.get(v.workplaceId);
+    if (b) {
+      v.task = 'return_to_building';
+      this.startMove(v, b.x, b.y + (b.h || 1) - 1);
+      v.hidden = false;
+    } else {
+      v.workplaceId = null;
+      v.hidden = true;
+    }
+  }
+  continue;
+}
+
+// ── Builder: Gebäude fertig? → nach Hause schicken ──
+if (v.state === 'building' && v.buildTargetId) {
+  const targetB = this.world.buildings.get(v.buildTargetId);
+  if (!targetB || targetB.built || targetB.ruined) {
+    this.sendBuilderHome(v);
+    continue;
+  }
+}
+
       if (v.state === 'fishing_dive') {
         if (now - v._fishHarvestStart >= 15000) {
           this._onFishingComplete(v);
@@ -768,9 +832,9 @@ Game.VillagerManager = class VillagerManager {
                || v.task === 'return_to_station') {
         v.asset = 'images/feuerwehrmann.webp';
       }
-      else if (v.task === 'go_to_build' || v.state === 'building' || v.state === 'repairing') {
-        v.asset = 'images/villager-baumeister-rot.webp';
-      }
+      else if (v.task === 'go_to_build' || v.task === 'return_home' || v.state === 'building' || v.state === 'repairing') {
+  v.asset = 'images/villager-baumeister-rot.webp';
+}
       else if (v.task === 'repair_fetch_storage' || v.task === 'repair_return' || v.state === 'repair_fetching' || v.state === 'repair_returning') {
         v.asset = 'images/villager-baumeister-rot.webp';
       }
@@ -1402,7 +1466,7 @@ Game.VillagerManager = class VillagerManager {
       }
 
       v.state = 'harvesting';
-      v.harvestWait = 1;
+      v.harvestWait = 3;
 
       b.storage += 1;
       const field = b.fields.find(f => f.x === v.x && f.y === v.y);
@@ -1597,6 +1661,18 @@ Game.VillagerManager = class VillagerManager {
       }
       v.state = 'working';
       v.hidden = true;
+
+} else if (currentTask === 'return_home') {
+  v.task = null;
+  v.state = 'idle';
+  v.hidden = true;
+
+  const home = this.world.buildings.get(v.homeId);
+  if (home && home.residents && home.residents.indexOf(v.id) === -1) {
+    home.residents.push(v.id);
+  }
+
+  this._idleVillagers.add(v.id);
 
     } else if (currentTask === 'go_home') {
       v.hidden = true;
@@ -1867,138 +1943,162 @@ Game.VillagerManager = class VillagerManager {
     v.hidden = false;
   }
 
-  _onHarvestHit(v) {
-    v.harvestHitCount++;
-    v.harvestHitStart = performance.now();
+_onHarvestHit(v) {
+  v.harvestHitCount++;
+  v.harvestHitStart = performance.now();
 
-    const b = this.world.buildings.get(v.workplaceId);
+  const b = this.world.buildings.get(v.workplaceId);
 
-    if (b && this.onHarvest) {
-      if (b.def.id === 'lumberjack') {
-        const tree = v._reservedTree;
-        const px = tree ? tree.x + 1 : v.x;
-        const py = tree ? tree.y + 1 : v.y;
-        this.onHarvest(px, py, 'wood');
-      } else if (b.def.id === 'quarry') {
-        const stone = v._reservedStone;
-        if (stone) {
-          const stillExists = this.world.consumeStone(stone, 1);
-          this.onHarvest(stone.cx, stone.cy + 1, 'stone');
-
-          if (!stillExists) {
-            this.world.releaseStone(stone);
-            v._reservedStone = null;
-
-            if (v.harvestTotalCount + v.harvestHitCount < 5) {
-              const next = this.world.findNearestStoneInTerritory(v.x, v.y);
-              if (next && this.world.reserveStone(next, v.id)) {
-                v._reservedStone = next;
-                v.harvestHitCount = 0;
-                v.harvestTotalCount = 0;
-                v.harvestHitStart = performance.now();
-                v.harvestHitDuration = 1000;
-                v.state = 'idle';
-                v.task = 'stone_harvest_arrived';
-                this.startMove(v, next.cx, next.cy + 1);
-                v.hidden = false;
-                return;
-              }
-            }
-
-            if (b) {
-              v.task = 'return_to_building';
-              v.state = 'idle';
-              this.startMove(v, b.x, b.y + (b.h || 1) - 1);
-              v.hidden = false;
-            } else {
-              v.workplaceId = null;
-              v.state = 'idle';
-            }
-            v.harvestHitCount = 0;
-            v.harvestTotalCount = 0;
-            v.harvestExclude = null;
-            return;
-          }
-        }
-      }
-    }
-
-    if (v.harvestHitCount < 5) {
-      return;
-    }
-
-    v._pendingStorageGain = (v._pendingStorageGain || 0) + 5;
-
-    if (b && b.def.id === 'lumberjack') {
+  if (b && this.onHarvest) {
+    if (b.def.id === 'lumberjack') {
       const tree = v._reservedTree;
-      if (tree) {
-        const now = performance.now();
-        this.world.fellTree(tree.x, tree.y, now);
-        if (v.harvestExclude) v.harvestExclude.add(tree.x + ',' + tree.y);
-        this.world.releaseTree(tree);
-        v._reservedTree = null;
-      }
-    } else if (b && b.def.id === 'quarry') {
+      const px = tree ? tree.x + 1 : v.x;
+      const py = tree ? tree.y + 1 : v.y;
+      this.onHarvest(px, py, 'wood');
+    } else if (b.def.id === 'quarry') {
       const stone = v._reservedStone;
       if (stone) {
-        this.world.releaseStone(stone);
-        v._reservedStone = null;
-      }
-    }
+        const stillExists = this.world.consumeStone(stone, 1);
+        this.onHarvest(stone.cx, stone.cy + 1, 'stone');
 
-    v.harvestTotalCount += 5;
+        if (!stillExists) {
+          this.world.releaseStone(stone);
+          v._reservedStone = null;
 
-    const isWood = b && b.def.id === 'lumberjack';
-    const isStone = b && b.def.id === 'quarry';
-
-    if (b && v.harvestTotalCount < 5 && b.storage + (v._pendingStorageGain || 0) < b.maxCapacity) {
-      let next = null;
-      if (isWood) next = this.world.findNearestTreeInTerritory(v.x, v.y, v.harvestExclude);
-      else if (isStone) next = this.world.findNearestStoneInTerritory(v.x, v.y);
-
-      if (next) {
-        if (isWood) {
-          if (this.world.reserveTree(next, v.id)) {
-            v._reservedTree = next;
-            v.harvestHitCount = 0;
-            v.harvestHitStart = performance.now();
-            v.harvestHitDuration = 1000;
-            v.state = 'idle';
-            v.task = 'tree_harvest_arrived';
-            this.startMove(v, next.x, next.y + 1);
-            v.hidden = false;
-            return;
+          if (v.harvestTotalCount + v.harvestHitCount < 5) {
+            const next = this.world.findNearestStoneInTerritory(v.x, v.y);
+            if (next && this.world.reserveStone(next, v.id)) {
+              v._reservedStone = next;
+              v.harvestHitCount = 0;
+              v.harvestTotalCount = 0;
+              v.harvestHitStart = performance.now();
+              v.harvestHitDuration = 1000;
+              v.state = 'idle';
+              v.task = 'stone_harvest_arrived';
+              this.startMove(v, next.cx, next.cy + 1);
+              v.hidden = false;
+              return;
+            }
           }
-        } else if (isStone) {
-          if (this.world.reserveStone(next, v.id)) {
-            v._reservedStone = next;
-            v.harvestHitCount = 0;
-            v.harvestHitStart = performance.now();
-            v.harvestHitDuration = 1000;
+
+          if (b) {
+            v.task = 'return_to_building';
             v.state = 'idle';
-            v.task = 'stone_harvest_arrived';
-            this.startMove(v, next.cx, next.cy + 1);
+            this.startMove(v, b.x, b.y + (b.h || 1) - 1);
             v.hidden = false;
-            return;
+          } else {
+            v.workplaceId = null;
+            v.state = 'idle';
           }
+          v.harvestHitCount = 0;
+          v.harvestTotalCount = 0;
+          v.harvestExclude = null;
+          return;
         }
       }
     }
-
-    if (b) {
-      v.task = 'return_to_building';
-      v.state = 'idle';
-      this.startMove(v, b.x, b.y + (b.h || 1) - 1);
-      v.hidden = false;
-    } else {
-      v.workplaceId = null;
-      v.state = 'idle';
-      v._pendingStorageGain = 0;
-    }
-    v.harvestHitCount = 0;
-    v.harvestTotalCount = 0;
-    v.harvestExclude = null;
   }
+
+  if (v.harvestHitCount < 5) {
+    return;
+  }
+
+  v._pendingStorageGain = (v._pendingStorageGain || 0) + 5;
+
+  if (b && b.def.id === 'lumberjack') {
+    const tree = v._reservedTree;
+    if (tree) {
+      const now = performance.now();
+
+      // Fall-Animation + Liegezeit (500 ms Fall + 500 ms liegen)
+      if (!this.world.fallingTrees) this.world.fallingTrees = [];
+      this.world.fallingTrees.push({
+        x: tree.x,
+        y: tree.y,
+        startTime: now,
+        duration: 1500,          // gesamt: 500 ms Fall + 500 ms liegen
+        fallDuration: 600,       // Fall-Phase
+        frames: [
+          'images/baum_fall1.png',
+          'images/baum_fall2.png',
+          'images/baum_fall3.png'
+        ]
+      });
+
+      this.world.fellTree(tree.x, tree.y, now);
+      if (v.harvestExclude) v.harvestExclude.add(tree.x + ',' + tree.y);
+      this.world.releaseTree(tree);
+      v._reservedTree = null;
+
+      // Holzfäller bleibt 1000 ms neben dem Baum stehen
+      v.state = 'post_fell_wait';
+      v._postFellUntil = now + 1000;
+      v.hidden = false;
+      return;
+    }
+  } else if (b && b.def.id === 'quarry') {
+    const stone = v._reservedStone;
+    if (stone) {
+      this.world.releaseStone(stone);
+      v._reservedStone = null;
+    }
+  }
+
+  v.harvestTotalCount += 5;
+
+  const isWood = b && b.def.id === 'lumberjack';
+  const isStone = b && b.def.id === 'quarry';
+
+  if (b && v.harvestTotalCount < 5 && b.storage + (v._pendingStorageGain || 0) < b.maxCapacity) {
+    let next = null;
+    if (isWood) next = this.world.findNearestTreeInTerritory(v.x, v.y, v.harvestExclude);
+    else if (isStone) next = this.world.findNearestStoneInTerritory(v.x, v.y);
+
+    if (next) {
+      if (isWood) {
+        if (this.world.reserveTree(next, v.id)) {
+          v._reservedTree = next;
+          v.harvestHitCount = 0;
+          v.harvestHitStart = performance.now();
+          v.harvestHitDuration = 1000;
+          v.state = 'idle';
+          v.task = 'tree_harvest_arrived';
+          this.startMove(v, next.x, next.y + 1);
+          v.hidden = false;
+          return;
+        }
+      } else if (isStone) {
+        if (this.world.reserveStone(next, v.id)) {
+          v._reservedStone = next;
+          v.harvestHitCount = 0;
+          v.harvestHitStart = performance.now();
+          v.harvestHitDuration = 1000;
+          v.state = 'idle';
+          v.task = 'stone_harvest_arrived';
+          this.startMove(v, next.cx, next.cy + 1);
+          v.hidden = false;
+          return;
+        }
+      }
+    }
+  }
+
+  if (b) {
+    v.task = 'return_to_building';
+    v.state = 'idle';
+    this.startMove(v, b.x, b.y + (b.h || 1) - 1);
+    v.hidden = false;
+  } else {
+    v.workplaceId = null;
+    v.state = 'idle';
+    v._pendingStorageGain = 0;
+  }
+  v.harvestHitCount = 0;
+  v.harvestTotalCount = 0;
+  v.harvestExclude = null;
+}
+
+
 
   continueHarvestRoute(v) {
     if (v.harvestQueue.length > 0) {
