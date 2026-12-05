@@ -224,6 +224,21 @@ window.preloadAssets = function preloadAssets() {
 'images/magier1.png',
 'images/magier2.png',
 'images/magier3.png',
+'images/holzfaeller_work1.png',
+'images/holzfaeller_work2.png',
+'images/holzfaeller_work3.png',
+'images/stein_work1.png',
+'images/stein_work2.png',
+'images/stein_work3.png',
+'images/bauer_work1.png',
+'images/bauer_work2.png',
+'images/bauer_work3.png',
+'images/bau_work1.png',
+'images/bau_work2.png',
+'images/bau_work3.png',
+'images/baum_fall1.png',
+'images/baum_fall2.png',
+'images/baum_fall3.png',
        
      'images/wachstube-ruine.webp'
     
