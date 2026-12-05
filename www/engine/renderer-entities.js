@@ -937,6 +937,16 @@ _renderVillagers(ctx, ts, dt, now, filter) {
 
   const frameInterval = 50;
 
+  // Arbeits-Zustände (Frame = workFrames)
+  const workingStates = new Set([
+    'harvesting_hit',
+    'harvesting',
+    'building',
+    'repairing',
+    'fishing_dive',
+    'post_fell_wait'
+  ]);
+
   for (const v of this.vm.villagers.values()) {
     if (v.hidden) continue;
     if (!this._isVisible(v.renderX, v.renderY)) continue;
@@ -960,29 +970,26 @@ _renderVillagers(ctx, ts, dt, now, filter) {
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) isActuallyMoving = true;
     }
 
-    // ── Arbeits-Zustände ──
-   const workingStates = new Set([
-  'harvesting_hit',
-  'harvesting',
-  'building',
-  'repairing',
-  'fishing_dive',
-  'post_fell_wait'      // ← NEU
-]);
     const isWorking = workingStates.has(v.state);
 
-    // Blickrichtung: Ausgangsbild schaut nach rechts.
+    // ── Blickrichtung: Ausgangsbild schaut nach rechts. ──
+    // Priorität:
+    //   1. Bewegung / Kampf-Bewegung (targetX)
+    //   2. Arbeits-Zustände (Baum/Stein/Gebäude)
     let facingLeft = false;
 
-    if (isWorking && v._reservedTree) {
+    if (isActuallyMoving && v.targetX !== undefined) {
+      const refX = (v.state === 'moving' && v.moveStartX !== undefined)
+        ? v.moveStartX
+        : v.renderX;
+      facingLeft = v.targetX < refX;
+    } else if (isWorking && v._reservedTree) {
       facingLeft = v._reservedTree.x < v.renderX;
     } else if (isWorking && v._reservedStone) {
       facingLeft = v._reservedStone.cx < v.renderX;
     } else if (isWorking && v.buildTargetId) {
       const bt = this.world.buildings.get(v.buildTargetId);
       if (bt) facingLeft = bt.x < v.renderX;
-    } else if (v.state === 'moving' && v.targetX !== undefined && v.moveStartX !== undefined) {
-      facingLeft = v.targetX < v.moveStartX;
     }
 
     if (isActuallyMoving) {
@@ -1015,6 +1022,7 @@ _renderVillagers(ctx, ts, dt, now, filter) {
     if (v.job === 'warrior' && v.warriorLevel === 5) drawAsset = 'images/lvl5.webp';
 
     // Frame-Auswahl aus villagerpics.js (Laufen ODER Arbeiten)
+    // Signatur: getFrame(v, now, moving, working)
     if (window.Game && Game.VillagerPics) {
       drawAsset = Game.VillagerPics.getFrame(
         { asset: drawAsset, id: v.id },
@@ -1032,7 +1040,7 @@ _renderVillagers(ctx, ts, dt, now, filter) {
           const phase = ((v.id || 0) * 0.37) % 1;
           const t = (now / ms) + phase * wf.length;
           const idx = Math.floor(t) % wf.length;
-          const isImpactFrame = (idx === wf.length - 1); // letzter Frame = Aufprall
+          const isImpactFrame = (idx === wf.length - 1);
 
           if (isImpactFrame && v._lastWorkFrameIdx !== idx) {
             this.spawnHarvestParticles(v._reservedStone.cx, v._reservedStone.cy + 1, 'stone');
